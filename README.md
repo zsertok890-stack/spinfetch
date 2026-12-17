@@ -1,0 +1,125 @@
+# Spinfetch
+
+Системная сводка для Linux, BSD и Windows на Rust. Значок отрисовывается на CPU методом
+трассировки лучей по полю расстояний. Цветной режим использует True Color
+и символы Unicode. Частота анимации до 25 кадров в секунду, статистика
+обновляется раз в секунду. Загрузка CPU появляется после первого замера
+за секундный интервал.
+
+## Установка из исходников
+
+Распакуйте архив или клонируйте репозиторий. Откройте каталог проекта.
+Нужны Rust с Cargo (стабильная версия), системный компоновщик и доступ к
+crates.io при первой сборке. Установщики сохраняют существующий конфиг.
+
+### Linux и BSD
+
+```sh
+sh install.sh
+~/.local/bin/spinfetch --model gentoo --theme auto
+```
+
+Скрипт рассчитан на Linux, FreeBSD, OpenBSD, NetBSD и DragonFly BSD.
+По умолчанию используется `~/.local/bin`. Добавьте каталог в PATH или
+выберите другой префикс через `PREFIX=/путь sh install.sh`. Для установки
+в домашний каталог права администратора не нужны.
+
+### Windows 10 и 11
+
+Понадобятся Visual Studio Build Tools с компонентами C++ и Windows SDK.
+В PowerShell из каталога проекта выполните
+
+```powershell
+.\install.ps1
+spinfetch --model windows7 --theme auto
+```
+
+Скрипт добавляет `%LOCALAPPDATA%\Spinfetch\bin` в пользовательский PATH.
+Параметр `-NoPath` отключает это действие. Для анимации рекомендуется
+Windows Terminal. Без поддержки управляющих последовательностей выводится один кадр.
+
+Логотипы `windows7`, `windows8`, `windows8.1`, `windows10` и `windows11`
+работают на всех платформах. Для четырёхцветного флага Windows 7 выберите
+`--theme auto`. Поддержка запуска на Windows 7 и 8.x не заявлена.
+
+
+## Запуск
+
+```sh
+spinfetch
+spinfetch --color --live
+spinfetch --model ring --theme sunset --seconds 12
+spinfetch --static
+spinfetch --help
+```
+
+## Настройки
+
+В Windows конфиг лежит в `%APPDATA%\spinfetch\config.toml`. В Linux и BSD Spinfetch читает `~/.config/spinfetch/config.toml` при запуске. Если задан абсолютный XDG_CONFIG_HOME, файл ищется в его подпапке spinfetch. Образец лежит в корне проекта.
+
+```toml
+# Длительность в секундах. 0 = бесконечно, 10 = десять секунд.
+time = 0
+
+# Все модели — spinfetch --list-models. Например, cachyos, freebsd, windows7, windows11.
+model = "snow"
+
+# orbit, spin, flip, swing
+animation = "orbit"
+
+# Скорость вращения от 0.25 до 5.0
+speed = 1.0
+
+# auto подбирает цвета к модели. Другие варианты — ice, sunset, mint, violet.
+theme = "auto"
+
+# true включает цвет в терминале, false выключает.
+# Закомментируй строку, чтобы учитывать переменную NO_COLOR.
+color = true
+```
+
+После правок перезапусти spinfetch. Аргументы командной строки действуют на один запуск и имеют приоритет над файлом. При перенаправлении вывода программа печатает один кадр. Для выхода нажми Q, Й, Esc или Enter.
+
+## Сборка и проверка
+
+```sh
+cargo build --release --locked
+cargo test --locked
+./target/release/spinfetch --live
+```
+
+В Linux данные берутся из /proc, /sys, /etc/os-release и переменных окружения.
+Если название GPU недоступно, может отображаться код устройства PCI.
+
+## Логотипы
+
+Запуск с логотипом Arch Linux — `spinfetch --color --model arch`.
+Палитра auto подбирает цвета к модели. Все контуры стилизованы для
+терминала и вычисляются локально, подключение к сети не требуется.
+
+Команда `spinfetch --list-models` выводит все имена для `--model` и поля
+`model` в конфиге. Чтобы увидеть цвета выбранной системы, укажи `--theme auto`.
+
+```sh
+spinfetch --model cachyos --theme auto
+spinfetch --model gentoo --theme auto
+spinfetch --model freebsd --theme auto
+spinfetch --model openbsd --theme auto
+spinfetch --model netbsd --theme auto
+```
+
+Выбор модели не влияет на сбор статистики. BSD использует sysctl, vmstat и df. В Windows используются Win32 и PowerShell с CIM. Недоступные показатели могут быть пропущены.
+
+### Обновление контуров
+
+В `assets` хранятся поля расстояний размером 128×128 для значков
+[Font Logos](https://github.com/Lukas-W/font-logos) из JetBrainsMono Nerd Font
+3.5.0. Для сборки и запуска Spinfetch шрифт и FreeType не нужны.
+Для повторной генерации установи указанный шрифт, FreeType с заголовками,
+pkg-config и Fontconfig, затем выполни из корня проекта
+
+```sh
+mkdir -p target
+cc -O3 tools/icons.c $(pkg-config --cflags --libs freetype2) -lm -o target/icons
+grep -oE 'linux-[a-z_]+' src/logos.rs | target/icons "$(fc-match -f '%{file}' 'JetBrainsMono Nerd Font')"
+```

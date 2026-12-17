@@ -1,0 +1,18 @@
+# Длительность в секундах. 0 = бесконечно, 10 = десять секунд.
+time = 0
+
+# Все модели — spinfetch --list-models. Например, cachyos, freebsd, windows7, windows11.
+model = "snow"
+
+# orbit, spin, flip, swing
+animation = "orbit"
+
+# Скорость вращения от 0.25 до 5.0
+speed = 1.0
+
+# auto подбирает цвета к модели. Другие варианты — ice, sunset, mint, violet.
+theme = "auto"
+
+# true включает цвет в терминале, false выключает.
+# Закомментируй строку, чтобы учитывать переменную NO_COLOR.
+color = true

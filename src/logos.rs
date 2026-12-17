@@ -1,0 +1,282 @@
+type Field = [u8; 128 * 128];
+
+macro_rules! icons {
+    ($(($name:literal, $glyph:literal, $color:expr)),+ $(,)?) => {
+        pub const NAMES: &[&str] = &[
+            "snow", "ring", "cube", "arch", "ubuntu", "debian", "manjaro", "nixos", "netbsd",
+            "windows7", "windows8", "windows8.1", "windows10", "windows11",
+            $($name),+
+        ];
+        const ICONS: &[(&Field, u32)] = &[
+            $((include_bytes!(concat!("../assets/", $glyph, ".sdf")), $color)),+
+        ];
+    };
+}
+
+icons! {
+    ("cachyos", "linux-cachyos", 0x00caaa),
+    ("gentoo", "linux-gentoo", 0x998ad9),
+    ("freebsd", "linux-freebsd", 0xe83220),
+    ("openbsd", "linux-openbsd", 0xffc225),
+    ("almalinux", "linux-almalinux", 0x13b7a4),
+    ("alpine", "linux-alpine", 0x318abe),
+    ("aosc", "linux-aosc", 0x358cdf),
+    ("archcraft", "linux-archcraft", 0x62cbca),
+    ("archlabs", "linux-archlabs", 0x94a1af),
+    ("arcolinux", "linux-arcolinux", 0x4ab3df),
+    ("artix", "linux-artix", 0x329bd3),
+    ("centos", "linux-centos", 0xab54b5),
+    ("coreos", "linux-coreos", 0x5797de),
+    ("deepin", "linux-deepin", 0x22b4fa),
+    ("devuan", "linux-devuan", 0x996cde),
+    ("elementary", "linux-elementary", 0x66acde),
+    ("endeavouros", "linux-endeavour", 0x9953df),
+    ("fedora", "linux-fedora", 0x4185ce),
+    ("garuda", "linux-garuda", 0xe652a4),
+    ("guix", "linux-gnu_guix", 0xf6a628),
+    ("hyperbola", "linux-hyperbola", 0xa2bbbf),
+    ("kali", "linux-kali_linux", 0x4789d8),
+    ("kde-neon", "linux-kde_neon", 0x23c6b0),
+    ("kubuntu", "linux-kubuntu", 0x238fe3),
+    ("linuxmint", "linux-linuxmint", 0x81bf46),
+    ("mageia", "linux-mageia", 0x339eda),
+    ("mandriva", "linux-mandriva", 0x477ede),
+    ("mxlinux", "linux-mxlinux", 0x9caabd),
+    ("nobara", "linux-nobara", 0x8a6ded),
+    ("opensuse", "linux-opensuse", 0x75b934),
+    ("openwrt", "linux-openwrt", 0x13a4db),
+    ("parabola", "linux-parabola", 0x9878d6),
+    ("parrot", "linux-parrot", 0x19c4df),
+    ("popos", "linux-pop_os", 0x46bacc),
+    ("postmarketos", "linux-postmarketos", 0x27bc69),
+    ("puppy", "linux-puppy", 0x9eaaca),
+    ("qubes", "linux-qubesos", 0x4688dc),
+    ("redhat", "linux-redhat", 0xf13228),
+    ("rocky", "linux-rocky_linux", 0x18b487),
+    ("sabayon", "linux-sabayon", 0x5195e4),
+    ("slackware", "linux-slackware", 0x729bd0),
+    ("solus", "linux-solus", 0x5395cc),
+    ("tails", "linux-tails", 0x9752ce),
+    ("trisquel", "linux-trisquel", 0x4a92ef),
+    ("tumbleweed", "linux-tumbleweed", 0x38baa7),
+    ("vanilla", "linux-vanilla", 0xffb835),
+    ("void", "linux-void", 0x66ae43),
+    ("zorin", "linux-zorin", 0x27baff),
+}
+
+const FIRST_ICON: usize = NAMES.len() - ICONS.len();
+
+// Bilinear interpolation of signed distances stored in quarter pixels.
+// Outside the tile, advance to its boundary without sampling beyond it.
+fn sample(field: &Field, x: f32, y: f32) -> f32 {
+    let (u, v) = (x * 58. + 63.5, y * 58. + 63.5);
+    if !(0. ..127.).contains(&u) || !(0. ..127.).contains(&v) {
+        return x.abs().max(y.abs()) - 1.;
+    }
+    let i = v as usize * 128 + u as usize;
+    let row = |j: usize| {
+        let a = field[j] as f32;
+        a + (field[j + 1] as f32 - a) * u.fract()
+    };
+    let a = row(i);
+    (a + (row(i + 128) - a) * v.fract() - 128.) / (4. * 58.)
+}
+
+fn netbsd(x: f32, y: f32) -> f32 {
+    let pole = super::render::segment(x + 0.68, y + 0.69, 0.65, 1.58) - 0.055;
+    let wave = y + 0.49 + 0.14 * (5.2 * x).sin();
+    let flag = (wave.abs() - 0.29).max((x - y * 0.41 - 0.24).abs() - 0.64);
+    pole.min(flag * 0.8)
+}
+pub fn palette(shape: usize) -> [u32; 3] {
+    match shape {
+        3 => [0x03446d, 0x1793d1, 0x82eaff],
+        4 => [0x952212, 0xe95420, 0xffaf68],
+        5 => [0x71002d, 0xd70a53, 0xff91b7],
+        6 => [0x005444, 0x28b592, 0x87ffcc],
+        7 => [0x273676, 0x5277c3, 0x9fe5ff],
+        8 => [0x982e0c, 0xff7216, 0xffdaa1],
+        9 => [0x1661a5, 0x32b5ea, 0xb7ecff],
+        10 => [0x00517e, 0x00a4ef, 0x88e9ff],
+        11 => [0x361c79, 0x8856d2, 0xd1b7ff],
+        12 => [0x003597, 0x0078d7, 0x82deff],
+        13 => [0x052895, 0x1684fa, 0x96dfff],
+        FIRST_ICON.. => {
+            let base = ICONS[shape - FIRST_ICON].1;
+            [
+                super::render::mix(base, 0, 0.58),
+                base,
+                super::render::mix(base, 0xffffff, 0.55),
+            ]
+        }
+        _ => super::THEMES[0],
+    }
+}
+fn polygon(x: f32, y: f32, points: &[(f32, f32)]) -> f32 {
+    let mut d = 10f32;
+    let mut inside = false;
+    let mut a = points[points.len() - 1];
+    for &b in points {
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let (px, py) = (x - a.0, y - a.1);
+        let t = ((px * dx + py * dy) / (dx * dx + dy * dy)).clamp(0., 1.);
+        d = d.min((px - dx * t).powi(2) + (py - dy * t).powi(2));
+        if (a.1 > y) != (b.1 > y) && px < dx * py / dy {
+            inside = !inside
+        }
+        a = b
+    }
+    if inside {
+        -d.sqrt()
+    } else {
+        d.sqrt()
+    }
+}
+fn arch(x: f32, y: f32) -> f32 {
+    let body = polygon(
+        x,
+        y,
+        &[
+            (0., -0.99),
+            (-0.2, -0.53),
+            (-0.045, -0.36),
+            (-0.25, -0.45),
+            (-0.53, 0.11),
+            (-0.92, 0.76),
+            (-0.58, 0.57),
+            (-0.24, 0.45),
+            (0.24, 0.45),
+            (0.58, 0.57),
+            (0.92, 0.76),
+            (0.77, 0.51),
+            (0.49, 0.29),
+            (0.70, 0.39),
+            (0.37, -0.18),
+            (0.16, -0.63),
+        ],
+    );
+    let cutout = (x * x + ((y - 0.42) * 0.71).powi(2)).sqrt() - 0.207;
+    body.max(-cutout)
+}
+fn ubuntu(x: f32, y: f32) -> f32 {
+    let mut ring = ((x * x + y * y).sqrt() - 0.61).abs() - 0.138;
+    let mut head = 2f32;
+    let (mut u, mut v) = (x, y);
+    for _ in 0..3 {
+        let r = ((u + 0.805).powi(2) + v * v).sqrt();
+        head = head.min(r - 0.137);
+        ring = ring.max(0.255 - r).max(u.min(0.067 - v.abs()));
+        (u, v) = (-0.5 * u - 0.8660254 * v, 0.8660254 * u - 0.5 * v);
+    }
+    ring.min(head)
+}
+fn debian(x: f32, y: f32) -> f32 {
+    // Taper the stroke towards the centre and the tail of the swirl.
+    let mut a = (0.16, 0.99);
+    let mut d = 2f32;
+    for (bx, by, r) in [
+        (-0.25, 0.84, 0.051),
+        (-0.58, 0.54, 0.085),
+        (-0.77, 0.10, 0.107),
+        (-0.74, -0.36, 0.116),
+        (-0.54, -0.72, 0.116),
+        (-0.17, -0.91, 0.11),
+        (0.27, -0.89, 0.10),
+        (0.61, -0.69, 0.10),
+        (0.77, -0.34, 0.09),
+        (0.73, 0.05, 0.083),
+        (0.53, 0.33, 0.075),
+        (0.24, 0.45, 0.07),
+        (-0.08, 0.39, 0.066),
+        (-0.3, 0.19, 0.063),
+        (-0.35, -0.10, 0.059),
+        (-0.22, -0.36, 0.05),
+        (0.03, -0.47, 0.04),
+        (0.25, -0.42, 0.033),
+        (0.37, -0.23, 0.03),
+        (0.31, -0.018, 0.018),
+        (0.13, 0.052, 0.008),
+    ] {
+        d = d.min(super::render::segment(x - a.0, y - a.1, bx - a.0, by - a.1) - r);
+        a = (bx, by)
+    }
+    d
+}
+fn manjaro(x: f32, y: f32) -> f32 {
+    let outer = x.abs().max(y.abs()) - 0.76;
+    let left = (x + 0.33).min(y + 0.33).max(x - 0.18);
+    let middle = x.abs() - 0.18;
+    let middle = middle.max(-0.18 - y);
+    outer.max(left.min(middle).min(0.33 - x))
+}
+fn nixos(x: f32, y: f32) -> f32 {
+    let mut d = 2f32;
+    let (mut u, mut v) = (x, y);
+    for _ in 0..6 {
+        d = d.min(polygon(
+            u,
+            v,
+            &[
+                (-0.39, 0.025),
+                (0.10, 0.87),
+                (-0.125, 0.87),
+                (-0.255, 0.64),
+                (-0.39, 0.87),
+                (-0.50, 0.87),
+                (-0.554, 0.77),
+                (-0.37, 0.45),
+                (-0.50, 0.22),
+            ],
+        ));
+        (u, v) = (0.5 * u - 0.8660254 * v, 0.8660254 * u + 0.5 * v)
+    }
+    d
+}
+pub fn distance(x: f32, y: f32, z: f32, shape: usize) -> f32 {
+    let d = match shape {
+        3 => arch(x, y),
+        4 => ubuntu(x, y),
+        5 => debian(x, y),
+        6 => manjaro(x, y),
+        7 => nixos(x, y),
+        8 => netbsd(x, y),
+        9..=13 => windows(x, y, shape),
+        _ => sample(ICONS[shape - FIRST_ICON].0, x, y),
+    };
+    let h = z.abs() - 0.075;
+    let bevel = 0.024;
+    let d = d + bevel;
+    (d.max(0.).powi(2) + h.max(0.).powi(2)).sqrt() + d.max(h).min(0.) - bevel
+}
+
+// Flatten the flag before measuring the four panes.
+fn flag(x: f32, y: f32) -> (f32, f32) {
+    let v = y - 0.13 * (4.4 * x).sin();
+    (x + 0.26 * v, v)
+}
+fn windows(x: f32, y: f32, shape: usize) -> f32 {
+    let (u, v, w, h, gap) = match shape {
+        9 => {
+            let (u, v) = flag(x, y);
+            (u, v, 0.65, 0.56, 0.038)
+        }
+        10 => (x + 0.09, y, 0.74, 0.595 + 0.21 * x, 0.031),
+        11 => (x + 0.075, y, 0.75, 0.59 + 0.235 * x, 0.042),
+        12 => (x + 0.06, y, 0.72, 0.61 + 0.17 * x, 0.026),
+        _ => (x, y, 0.70, 0.70, 0.035),
+    };
+    (u.abs() - w)
+        .max(v.abs() - h)
+        .max(gap - u.abs())
+        .max(gap - v.abs())
+        * if shape == 9 { 0.62 } else { 0.96 }
+}
+pub fn pane_color(x: f32, y: f32) -> [u32; 3] {
+    let (u, v) = flag(x, y);
+    match (u > 0., v > 0.) {
+        (false, false) => [0x982309, 0xf65314, 0xffba70],
+        (true, false) => [0x377500, 0x7cbb00, 0xd6ff70],
+        (false, true) => palette(9),
+        (true, true) => [0xd97500, 0xffbb00, 0xffec79],
+    }
+}
