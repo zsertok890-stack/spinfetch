@@ -8,7 +8,8 @@ command -v cargo >/dev/null || { echo 'Install Rust and Cargo first.' >&2; exit 
 cd "$(dirname "$0")"
 bin="${PREFIX:-$HOME/.local}/bin"
 conf="${XDG_CONFIG_HOME:-$HOME/.config}/spinfetch"
-cargo build --release --locked --target-dir target
+# Cargo reuses the lockfile and can create or update it when needed.
+cargo build --release --target-dir target
 mkdir -p "$bin" "$conf"
 tmp=$(mktemp "$bin/.spinfetch.XXXXXXXX")
 trap 'rm -f "$tmp"' EXIT
