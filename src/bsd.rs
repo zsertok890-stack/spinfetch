@@ -65,10 +65,12 @@ fn disk() -> (u64, u64) {
 impl Stats {
     pub fn new() -> Self {
         let var = |key| env::var(key).unwrap_or_default();
+        let os = sys("kern.ostype");
         let mut s = Self {
+            detected: crate::detect::system(&os),
             title: format!("{}@{}", var("USER"), sys("kern.hostname")),
             info: vec![
-                ("OS", sys("kern.ostype")),
+                ("OS", os),
                 ("Kernel", sys("kern.osrelease")),
                 (
                     "Shell",

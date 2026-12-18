@@ -1,4 +1,5 @@
 pub struct Stats {
+    pub detected: usize,
     pub title: String,
     pub info: Vec<(&'static str, String)>,
     pub usage: [(u64, u64); 3],

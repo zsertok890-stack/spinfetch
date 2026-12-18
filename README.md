@@ -66,8 +66,8 @@ spinfetch --help
 # Длительность в секундах. 0 = бесконечно, 10 = десять секунд.
 time = 0
 
-# Все модели — spinfetch --list-models. Например, cachyos, freebsd, windows7, windows11.
-model = "snow"
+# auto выбирает логотип системы. Список моделей — spinfetch --list-models.
+model = "auto"
 
 # orbit, spin, flip, swing
 animation = "orbit"
@@ -97,6 +97,27 @@ cargo test --locked
 Если название GPU недоступно, может отображаться код устройства PCI.
 
 ## Логотипы
+
+По умолчанию `model = "auto"` выбирает логотип при запуске. Команда
+`spinfetch --show-model` показывает результат. Чтобы проверить автоопределение
+при заданной вручную модели, запустите `spinfetch --model auto --show-model`.
+
+На Bedrock Linux Spinfetch сначала проверяет `/bedrock/strata/bedrock/etc/os-release`,
+чтобы выбрать логотип Bedrock даже при запуске из другого слоя системы.
+Если файл отсутствует или пуст, Spinfetch читает `/etc/os-release` или `/usr/lib/os-release`.
+Сначала проверяет `ID`, `NAME` и `PRETTY_NAME`. Если точного совпадения нет,
+ищет самый длинный общий фрагмент названия без учёта регистра, разделителей
+и слова Linux. При равенстве учитывает число совпадающих символов по порядку.
+Если совпало меньше трёх символов подряд, предпочтение получает знакомая
+система из `ID_LIKE`. Если совпадений совсем нет, используется `snow`.
+В BSD и Windows выбор зависит от названия системы.
+
+Чтобы включить автоопределение после обновления, замените в старом конфиге
+строку `model = "..."` на `model = "auto"`. Флаг `--model` имеет приоритет.
+
+Для Bedrock Linux запустите `spinfetch --model bedrock --theme auto`.
+Также доступны `adelie`, `chimera`, `dahliaos`, `venom`, `biglinux`, `crystal`,
+`locos`, `lxle` и `xerolinux`.
 
 Запуск с логотипом Arch Linux — `spinfetch --color --model arch`.
 Палитра auto подбирает цвета к модели. Все контуры стилизованы для

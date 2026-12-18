@@ -1,4 +1,5 @@
 mod config;
+mod detect;
 mod logos;
 mod render;
 mod stats;
@@ -37,7 +38,7 @@ fn fit(s: &str, n: usize) -> String {
 const MODES: [&str; 4] = ["orbit", "spin", "flip", "swing"];
 struct App {
     motion: usize,
-    shape: usize,
+    shape: Option<usize>,
     theme: usize,
     color: bool,
     angle: f32,
@@ -45,8 +46,9 @@ struct App {
 }
 impl App {
     fn lines(&self, s: &Stats, w: usize, h: usize, live: bool) -> Vec<String> {
+        let shape = self.shape.unwrap_or(s.detected);
         let pal = if self.theme == THEMES.len() {
-            logos::palette(self.shape)
+            logos::palette(shape)
         } else {
             THEMES[self.theme]
         };
@@ -117,7 +119,7 @@ impl App {
                 )
             ));
         }
-        let mut logo = render::draw(height, self.angle, self.motion, self.shape, pal, self.color);
+        let mut logo = render::draw(height, self.angle, self.motion, shape, pal, self.color);
         let mut rows = vec![];
         if side {
             let count = height.max(data.len());
@@ -212,7 +214,7 @@ impl Default for App {
     fn default() -> Self {
         Self {
             motion: 0,
-            shape: 0,
+            shape: None,
             theme: THEMES.len(),
             color: env::var_os("NO_COLOR").is_none(),
             angle: 0.,
@@ -231,6 +233,7 @@ fn main() -> io::Result<()> {
         config::load(&mut app, &mut seconds)?;
     }
     app.color &= tty;
+    let mut show_model = false;
     let mut live = tty && io::stdin().is_terminal();
     let mut args = env::args().skip(1);
     let invalid = || -> ! {
@@ -240,6 +243,7 @@ fn main() -> io::Result<()> {
     while let Some(a) = args.next() {
         let mut value = || args.next().unwrap_or_else(|| invalid());
         match a.as_str() {
+            "--show-model" => show_model = true,
             "--static" => live = false,
             "--color" => app.color = true,
             "--no-color" => app.color = false,
@@ -254,10 +258,16 @@ fn main() -> io::Result<()> {
             }
             "--model" => {
                 let v = value();
-                app.shape = logos::NAMES
-                    .iter()
-                    .position(|t| *t == v)
-                    .unwrap_or_else(|| invalid())
+                app.shape = if v == "auto" {
+                    None
+                } else {
+                    Some(
+                        logos::NAMES
+                            .iter()
+                            .position(|t| *t == v)
+                            .unwrap_or_else(|| invalid()),
+                    )
+                }
             }
             "--theme" => {
                 let v = value();
@@ -277,8 +287,9 @@ fn main() -> io::Result<()> {
   --seconds N      время в секундах (по умолчанию 0 — без ограничения)
   --static         один кадр
   --animation NAME orbit, spin, flip, swing
-  --model NAME     модель, например cachyos, gentoo или freebsd
+  --model NAME     auto (по системе) или имя модели, например gentoo
   --list-models    показать все модели
+  --show-model     вывести имя выбранной модели
   --theme NAME     auto, ice, sunset, mint, violet
   --color          включить True Color даже при NO_COLOR
   --no-color       без цвета
@@ -291,6 +302,11 @@ fn main() -> io::Result<()> {
             _ => invalid(),
         }
     }
+    let mut s = Stats::new();
+    if show_model {
+        println!("{}", logos::NAMES[app.shape.unwrap_or(s.detected)]);
+        return Ok(());
+    }
     #[cfg(windows)]
     let _console = if tty {
         let console = windows::Console::enable();
@@ -302,7 +318,6 @@ fn main() -> io::Result<()> {
     } else {
         None
     };
-    let mut s = Stats::new();
     if live {
         app.run(&mut s, seconds)?
     }

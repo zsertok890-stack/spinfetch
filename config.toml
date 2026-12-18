@@ -1,8 +1,8 @@
 # Длительность в секундах. 0 = бесконечно, 10 = десять секунд.
 time = 0
 
-# Все модели — spinfetch --list-models. Например, cachyos, freebsd, windows7, windows11.
-model = "snow"
+# auto выбирает логотип системы. Список моделей — spinfetch --list-models.
+model = "auto"
 
 # orbit, spin, flip, swing
 animation = "orbit"

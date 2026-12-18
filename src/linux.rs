@@ -81,10 +81,12 @@ impl Stats {
         let model = field(&cpuinfo, "model name")
             .trim_start_matches([' ', ':'])
             .to_owned();
+        let release = os_release(read);
         let mut s = Self {
+            detected: crate::detect::linux(&release),
             title: format!("{}@{}", var("USER"), read("/proc/sys/kernel/hostname")),
             info: vec![
-                ("OS", field(&read("/etc/os-release"), "PRETTY_NAME=")),
+                ("OS", field(&release, "PRETTY_NAME=")),
                 ("Kernel", read("/proc/sys/kernel/osrelease")),
                 (
                     "Shell",
@@ -133,5 +135,39 @@ impl Stats {
             (total.saturating_sub(kb("MemAvailable:")), total),
             disk(),
         );
+    }
+}
+
+// A Bedrock stratum can have its own /etc/os-release.
+fn os_release(load: impl Fn(&str) -> String) -> String {
+    for path in [
+        "/bedrock/strata/bedrock/etc/os-release",
+        "/etc/os-release",
+        "/usr/lib/os-release",
+    ] {
+        let data = load(path);
+        if !data.is_empty() {
+            return data;
+        }
+    }
+    String::new()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn bedrock_takes_priority_over_local_stratum() {
+        for (bedrock, expected) in [("ID=bedrock", "bedrock"), ("", "gentoo")] {
+            let release = os_release(|path| match path {
+                "/bedrock/strata/bedrock/etc/os-release" => bedrock.into(),
+                "/etc/os-release" => "ID=gentoo".into(),
+                _ => unreachable!(),
+            });
+            assert_eq!(
+                crate::logos::NAMES[crate::detect::linux(&release)],
+                expected
+            );
+        }
     }
 }

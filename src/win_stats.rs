@@ -75,6 +75,7 @@ impl Stats {
                 .to_string()
         };
         let mut s = Self {
+            detected: crate::detect::system(&value("OS=")),
             title: format!("{}@{}", var("USERNAME"), var("COMPUTERNAME")),
             info: vec![
                 (

@@ -78,7 +78,13 @@ fn parse(contents: &str, app: &mut App, seconds: &mut u64) -> Result<(), String>
                     .filter(|x| (0.25..=5.).contains(x))
                     .ok_or_else(|| err("speed должен быть от 0.25 до 5.0"))?
             }
-            "model" => app.shape = choice(logos::NAMES)?,
+            "model" => {
+                app.shape = if matches!(v, "\"auto\"" | "'auto'") {
+                    None
+                } else {
+                    Some(choice(logos::NAMES).map_err(|e| format!("{e}, auto"))?)
+                }
+            }
             "animation" => app.motion = choice(&MODES)?,
             "theme" => app.theme = choice(&PALETTES)?,
             "color" => {
@@ -109,8 +115,10 @@ mod tests {
         .unwrap();
         assert_eq!(
             (seconds, app.shape, app.motion, app.theme, app.speed, app.color),
-            (12, 3, 2, 2, 2., false)
+            (12, Some(3), 2, 2, 2., false)
         );
+        parse("model='auto'", &mut app, &mut seconds).unwrap();
+        assert_eq!(app.shape, None);
         for bad in [
             "time=-1",
             "time=1.5",

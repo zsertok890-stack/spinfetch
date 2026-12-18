@@ -5,6 +5,7 @@ macro_rules! icons {
         pub const NAMES: &[&str] = &[
             "snow", "ring", "cube", "arch", "ubuntu", "debian", "manjaro", "nixos", "netbsd",
             "windows7", "windows8", "windows8.1", "windows10", "windows11",
+            "bedrock", "venom", "chimera", "adelie", "dahliaos",
             $($name),+
         ];
         const ICONS: &[(&Field, u32)] = &[
@@ -62,6 +63,11 @@ icons! {
     ("vanilla", "linux-vanilla", 0xffb835),
     ("void", "linux-void", 0x66ae43),
     ("zorin", "linux-zorin", 0x27baff),
+    ("biglinux", "linux-biglinux", 0x28b7db),
+    ("crystal", "linux-crystal", 0xb075ef),
+    ("locos", "linux-locos", 0xff9f35),
+    ("lxle", "linux-lxle", 0x82bd45),
+    ("xerolinux", "linux-xerolinux", 0x8376ef),
 }
 
 const FIRST_ICON: usize = NAMES.len() - ICONS.len();
@@ -101,6 +107,11 @@ pub fn palette(shape: usize) -> [u32; 3] {
         11 => [0x361c79, 0x8856d2, 0xd1b7ff],
         12 => [0x003597, 0x0078d7, 0x82deff],
         13 => [0x052895, 0x1684fa, 0x96dfff],
+        14 => [0x424957, 0xaab3bf, 0xffffff],
+        15 => [0x195631, 0x68bb44, 0xd1ff81],
+        16 => [0x093d65, 0x1bafa9, 0x9dffe2],
+        17 => [0x352665, 0x8770cd, 0xe5ccff],
+        18 => [0xaf2529, 0xff6538, 0xffcf68],
         FIRST_ICON.. => {
             let base = ICONS[shape - FIRST_ICON].1;
             [
@@ -241,6 +252,11 @@ pub fn distance(x: f32, y: f32, z: f32, shape: usize) -> f32 {
         7 => nixos(x, y),
         8 => netbsd(x, y),
         9..=13 => windows(x, y, shape),
+        14 => bedrock(x, y),
+        15 => venom(x, y),
+        16 => chimera(x, y),
+        17 => adelie(x, y),
+        18 => dahlia(x, y),
         _ => sample(ICONS[shape - FIRST_ICON].0, x, y),
     };
     let h = z.abs() - 0.075;
@@ -279,4 +295,77 @@ pub fn pane_color(x: f32, y: f32) -> [u32; 3] {
         (false, true) => palette(9),
         (true, true) => [0xd97500, 0xffbb00, 0xffec79],
     }
+}
+
+// Sloping b with a narrow counter across the lower stroke.
+fn bedrock(x: f32, y: f32) -> f32 {
+    let outer = polygon(
+        x,
+        y,
+        &[
+            (-0.74, -0.65),
+            (-0.15, -0.65),
+            (0.04, -0.27),
+            (0.66, -0.27),
+            (0.86, 0.12),
+            (0.58, 0.64),
+            (-0.10, 0.64),
+        ],
+    );
+    let hole = (x - 0.28).abs().max((y - 0.18).abs() + 0.115) - 0.18;
+    outer.max(-hole)
+}
+
+fn venom(x: f32, y: f32) -> f32 {
+    let ring = ((x * x + y * y).sqrt() - 0.67).abs() - 0.135;
+    let u = 0.76 * x - 0.65 * y;
+    let v = 0.65 * x + 0.76 * y;
+    ring.max(0.185 - u.abs())
+        .min((v.abs() - 1.0 + 1.85 * u.abs()).max(u.abs() - 0.125))
+}
+
+fn chimera(x: f32, y: f32) -> f32 {
+    let r = (x * x + y * y).sqrt();
+    let square = x.abs().max(y.abs()) - 0.72;
+    let blocks = square
+        .max(0.53 - r)
+        .max(0.055 - x.abs() + if y < 0. { 0.09 } else { 0. })
+        .max(0.055 - y.abs() + if x > 0. { 0.09 } else { 0. })
+        .max(x.min(-y));
+    let arc = (r - 0.36).abs().max(x.min(-y)) - 0.075;
+    let arms = x.abs().max(y).min(y.abs().max(-x)) - 0.075;
+    blocks.min(square.max(arc.min(arms.max(0.36 - r))))
+}
+
+fn adelie(x: f32, y: f32) -> f32 {
+    let bird = polygon(
+        x,
+        y,
+        &[
+            (0.53, -0.83),
+            (0.28, -0.72),
+            (0.04, -0.28),
+            (-0.43, -0.12),
+            (-0.75, 0.19),
+            (-0.23, 0.13),
+            (-0.29, 0.72),
+            (-0.5, 0.86),
+            (-0.22, 0.81),
+            (-0.04, 0.93),
+            (-0.12, 0.69),
+            (0.4, 0.14),
+            (0.5, -0.13),
+            (0.36, -0.45),
+            (0.47, -0.68),
+            (0.75, -0.74),
+        ],
+    );
+    let wing = polygon(x, y, &[(-0.17, 0.055), (0.24, -0.23), (-0.09, 0.41)]);
+    bird.max(-wing)
+}
+
+fn dahlia(x: f32, y: f32) -> f32 {
+    let square = x.abs().max(y.abs()) - 0.68;
+    let diamond = (x.abs() + y.abs() - 0.96) * std::f32::consts::FRAC_1_SQRT_2;
+    square.min(diamond).max(0.41 - (x * x + y * y).sqrt())
 }
