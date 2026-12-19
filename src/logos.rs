@@ -1,4 +1,45 @@
+use std::sync::OnceLock;
+
 type Field = [u8; 128 * 128];
+
+struct Icon {
+    name: &'static str,
+    color: u32,
+    field: OnceLock<Box<Field>>,
+}
+
+impl Icon {
+    // Decompress only the selected contour, once per process.
+    fn field(&self) -> &Field {
+        self.field.get_or_init(|| {
+            let mut pack = include_bytes!("../assets/icons.pack").as_slice();
+            while !pack.is_empty() {
+                let end = pack
+                    .iter()
+                    .position(|&b| b == 0)
+                    .expect("missing glyph name");
+                let (name, rest) = pack.split_at(end);
+                let len = u16::from_le_bytes([rest[1], rest[2]]) as usize;
+                let (data, next) = rest[3..].split_at(len);
+                if name == self.name.as_bytes() {
+                    let mut bytes =
+                        miniz_oxide::inflate::decompress_to_vec_zlib_with_limit(data, 128 * 128)
+                            .expect("invalid SDF data");
+                    // Undo the byte deltas produced by tools/pack.py.
+                    for i in 1..bytes.len() {
+                        bytes[i] = bytes[i].wrapping_add(bytes[i - 1]);
+                    }
+                    return bytes
+                        .into_boxed_slice()
+                        .try_into()
+                        .expect("invalid SDF size");
+                }
+                pack = next;
+            }
+            panic!("missing glyph {}", self.name);
+        })
+    }
+}
 
 macro_rules! icons {
     ($(($name:literal, $glyph:literal, $color:expr)),+ $(,)?) => {
@@ -8,8 +49,9 @@ macro_rules! icons {
             "bedrock", "venom", "chimera", "adelie", "dahliaos",
             $($name),+
         ];
-        const ICONS: &[(&Field, u32)] = &[
-            $((include_bytes!(concat!("../assets/", $glyph, ".sdf")), $color)),+
+        const COUNT: usize = [$($glyph),+].len();
+        static ICONS: [Icon; COUNT] = [
+            $(Icon { name: $glyph, color: $color, field: OnceLock::new() }),+
         ];
     };
 }
@@ -94,7 +136,7 @@ icons! {
     ("salentos", "rare-salentos", 0x53c75e),
 }
 
-const FIRST_ICON: usize = NAMES.len() - ICONS.len();
+const FIRST_ICON: usize = NAMES.len() - COUNT;
 
 // Bilinear interpolation of signed distances stored in quarter pixels.
 // Outside the tile, advance to its boundary without sampling beyond it.
@@ -137,7 +179,7 @@ pub fn palette(shape: usize) -> [u32; 3] {
         17 => [0x352665, 0x8770cd, 0xe5ccff],
         18 => [0xaf2529, 0xff6538, 0xffcf68],
         FIRST_ICON.. => {
-            let base = ICONS[shape - FIRST_ICON].1;
+            let base = ICONS[shape - FIRST_ICON].color;
             [
                 super::render::mix(base, 0, 0.58),
                 base,
@@ -281,7 +323,7 @@ pub fn distance(x: f32, y: f32, z: f32, shape: usize) -> f32 {
         16 => chimera(x, y),
         17 => adelie(x, y),
         18 => dahlia(x, y),
-        _ => sample(ICONS[shape - FIRST_ICON].0, x, y),
+        _ => sample(ICONS[shape - FIRST_ICON].field(), x, y),
     };
     let h = z.abs() - 0.075;
     let bevel = 0.024;

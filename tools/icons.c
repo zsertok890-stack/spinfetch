@@ -72,7 +72,7 @@ int main(int argc, char **argv) {
         FT_Bitmap bitmap = {.rows=N,.width=N,.pitch=N,.buffer=mask,
                             .num_grays=256,.pixel_mode=FT_PIXEL_MODE_GRAY};
         if (FT_Outline_Get_Bitmap(lib,o,&bitmap)) return 1;
-        snprintf(path,sizeof path,"assets/%s.sdf",name);
+        snprintf(path,sizeof path,"target/fields/%s.sdf",name);
         FILE *out=fopen(path,"wb");
         if (!out) return 1;
         // Keep fine outlines visible at terminal resolution.

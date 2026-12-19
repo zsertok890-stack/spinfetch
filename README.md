@@ -152,19 +152,19 @@ spinfetch --model lfs --theme auto
 
 ### Обновление контуров
 
-В файлах `assets/linux-*.sdf` хранятся поля расстояний размером 128×128 для значков
-[Font Logos](https://github.com/Lukas-W/font-logos) из JetBrainsMono Nerd Font
-3.5.0. Для сборки и запуска Spinfetch шрифт и FreeType не нужны.
-Для повторной генерации установи указанный шрифт, FreeType с заголовками,
-pkg-config и Fontconfig, затем выполни из корня проекта
+Все 77 полей расстояний собраны в `assets/icons.pack`. Spinfetch распаковывает
+выбранный контур при первом обращении. Для обычной установки достаточно
+готового файла из репозитория.
+
+Для повторной генерации нужны JetBrainsMono Nerd Font 3.5.0 с символами
+[Font Logos](https://github.com/Lukas-W/font-logos), FreeType с заголовками,
+pkg-config, Fontconfig, Python 3, rsvg-convert и ImageMagick 7. Выполни
+из корня проекта
 
 ```sh
-mkdir -p target
+mkdir -p target/fields
 cc -O3 tools/icons.c $(pkg-config --cflags --libs freetype2) -lm -o target/icons
 grep -oE 'linux-[a-z_]+' src/logos.rs | target/icons "$(fc-match -f '%{file}' 'JetBrainsMono Nerd Font')"
+python3 tools/rare.py
+python3 tools/pack.py
 ```
-
-В файлах `assets/rare-*.sdf` находятся стилизованные контуры из `tools/rare.py`.
-Для их обновления после сборки `target/icons` выполни `python3 tools/rare.py`
-из корня проекта. Понадобятся `rsvg-convert` и ImageMagick 7 (`magick`).
-Готовые контуры уже включены в исходники.

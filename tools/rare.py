@@ -24,7 +24,7 @@ def draw(name, *parts):
                          '128x128!', '-depth', '8', 'gray:-'], input=png)
     data = check_output(['target/icons', '--mask'], input=mask)
     assert len(data) == 128 * 128
-    Path(f'assets/rare-{name}.sdf').write_bytes(data)
+    Path(f'target/fields/rare-{name}.sdf').write_bytes(data)
 
 
 draw('peppermint', ring(47, 5),
