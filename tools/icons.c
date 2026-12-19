@@ -39,6 +39,12 @@ static void write_field(FILE *out, int expand) {
 }
 
 int main(int argc, char **argv) {
+    // Accept a raw 128x128 alpha mask for custom vector outlines.
+    if (argc == 2 && strcmp(argv[1], "--mask") == 0) {
+        if (fread(mask, 1, sizeof mask, stdin) != sizeof mask) return 1;
+        write_field(stdout, 1);
+        return fflush(stdout) == EOF;
+    }
     FT_Library lib;
     FT_Face face;
     if (argc != 2 || FT_Init_FreeType(&lib) || FT_New_Face(lib,argv[1],0,&face))

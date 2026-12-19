@@ -136,9 +136,23 @@ spinfetch --model netbsd --theme auto
 
 Выбор модели не влияет на сбор статистики. BSD использует sysctl, vmstat и df. В Windows используются Win32 и PowerShell с CIM. Недоступные показатели могут быть пропущены.
 
+### Редкие дистрибутивы
+
+```sh
+spinfetch --model peppermint --theme auto
+spinfetch --model tinfoilhat --theme auto
+spinfetch --model sourcemage --theme auto
+spinfetch --model lfs --theme auto
+```
+
+Также можно выбрать `absolute`, `academix`, `antix`, `archbang`, `archman`,
+`aryalinux`, `backbox`, `blackarch`, `bodhi`, `bunsenlabs`, `calculate`,
+`condres`, `kaos`, `korora`, `linuxlite`, `netrunner`, `pisilinux`, `pureos`,
+`rosa` и `salentos`.
+
 ### Обновление контуров
 
-В `assets` хранятся поля расстояний размером 128×128 для значков
+В файлах `assets/linux-*.sdf` хранятся поля расстояний размером 128×128 для значков
 [Font Logos](https://github.com/Lukas-W/font-logos) из JetBrainsMono Nerd Font
 3.5.0. Для сборки и запуска Spinfetch шрифт и FreeType не нужны.
 Для повторной генерации установи указанный шрифт, FreeType с заголовками,
@@ -149,3 +163,8 @@ mkdir -p target
 cc -O3 tools/icons.c $(pkg-config --cflags --libs freetype2) -lm -o target/icons
 grep -oE 'linux-[a-z_]+' src/logos.rs | target/icons "$(fc-match -f '%{file}' 'JetBrainsMono Nerd Font')"
 ```
+
+В файлах `assets/rare-*.sdf` находятся стилизованные контуры из `tools/rare.py`.
+Для их обновления после сборки `target/icons` выполни `python3 tools/rare.py`
+из корня проекта. Понадобятся `rsvg-convert` и ImageMagick 7 (`magick`).
+Готовые контуры уже включены в исходники.

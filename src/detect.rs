@@ -21,6 +21,12 @@ fn exact(key: &str) -> Option<usize> {
         "adlie" => "adelie",
         "crystalos" => "crystal",
         "dahlia" => "dahliaos",
+        "peppermintos" => "peppermint",
+        "thl" | "tfhl" => "tinfoilhat",
+        "smgl" | "sourcemagegnu" => "sourcemage",
+        "fromscratch" | "blfs" => "lfs",
+        "condresos" => "condres",
+        "cld" | "cldx" | "cldg" | "cls" => "calculate",
         _ => key,
     };
     NAMES
