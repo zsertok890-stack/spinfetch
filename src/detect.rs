@@ -1,4 +1,4 @@
-use crate::logos::NAMES;
+use crate::logos::{NAMES, SEROST};
 
 fn normalize(name: &str) -> String {
     name.chars()
@@ -29,7 +29,7 @@ fn exact(key: &str) -> Option<usize> {
         "cld" | "cldx" | "cldg" | "cls" => "calculate",
         _ => key,
     };
-    NAMES
+    NAMES[..SEROST]
         .iter()
         .position(|name| normalize(name) == key)
         .filter(|&i| i >= 3)
@@ -74,7 +74,7 @@ fn choose(names: &[&str], like: &str) -> usize {
         .find_map(|name| exact(&normalize(name)));
     let mut best = (0, 0, false, 0);
     let mut selected = 0;
-    for (i, name) in NAMES.iter().enumerate().skip(3) {
+    for (i, name) in NAMES[..SEROST].iter().enumerate().skip(3) {
         if name.starts_with("windows") {
             continue;
         }
@@ -136,7 +136,7 @@ mod tests {
     use super::*;
     #[test]
     fn known_systems() {
-        for name in &NAMES[3..] {
+        for name in &NAMES[3..SEROST] {
             assert_eq!(NAMES[system(name)], *name)
         }
         for (release, expected) in [
@@ -156,6 +156,7 @@ mod tests {
     }
     #[test]
     fn similar_names() {
+        assert_ne!(linux("ID=serost"), SEROST);
         for (release, expected) in [
             ("ID=archcraft-lite\nID_LIKE=arch", "archcraft"),
             ("NAME=Super Gentoo Remix\nID_LIKE=debian", "gentoo"),

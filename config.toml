@@ -4,6 +4,10 @@ time = 0
 # auto выбирает логотип системы. Список моделей — spinfetch --list-models.
 model = "auto"
 
+# Для своей картинки выбери img и укажи путь в image.
+typelogo = "model"
+# image = "~/Pictures/photo.jpg"
+
 # orbit, spin, flip, swing
 animation = "orbit"
 

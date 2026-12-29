@@ -1,3 +1,4 @@
+use crate::photo::{Photo, SEROST};
 use std::fmt::Write;
 
 pub const THEMES: [[u32; 3]; 4] = [
@@ -17,9 +18,9 @@ pub(crate) fn segment(x: f32, y: f32, dx: f32, dy: f32) -> f32 {
     let t = ((x * dx + y * dy) / (dx * dx + dy * dy)).clamp(0., 1.);
     ((x - t * dx).powi(2) + (y - t * dy).powi(2)).sqrt()
 }
-fn dist([x, y, z]: V, shape: usize) -> f32 {
+fn dist([x, y, z]: V, shape: usize, photo: &Photo) -> f32 {
     match shape {
-        3.. => crate::logos::distance(x, y, z, shape),
+        3.. => crate::logos::distance(x, y, z, shape, photo),
         0 => {
             // Fold the cross section into one of six identical arms.
             let (mut u, mut v) = (x.abs(), y.abs());
@@ -58,7 +59,9 @@ pub fn draw(
     shape: usize,
     pal: [u32; 3],
     color: bool,
+    photo: Option<&Photo>,
 ) -> Vec<String> {
+    let photo = photo.unwrap_or(&SEROST);
     let (roll, tilt, yaw) = match motion {
         0 if shape >= 3 => (
             0.13 * (time * 0.68).sin(),
@@ -85,7 +88,7 @@ pub fn draw(
         let (x, z) = rot(x, z, yaw);
         [x, y, z]
     };
-    let field = |x, y, z| dist(local(x, y, z), shape);
+    let field = |x, y, z| dist(local(x, y, z), shape, photo);
     // Trace orthographic rays. Each terminal cell holds two square pixels.
     let pixel = |i: usize, j: usize| {
         let scale = 1.09 / h as f32;
@@ -102,6 +105,22 @@ pub fn draw(
                 let len = (a * a + b * b + c * c).sqrt().max(0.00001);
                 let light = ((-0.45 * a - 0.65 * b + 0.61 * c) / len).max(0.);
                 let gloss = ((-0.25 * a - 0.36 * b + 0.899 * c) / len).max(0.).powi(18);
+                if shape == crate::logos::SEROST {
+                    let p = local(x, y, z);
+                    if p[2].abs() > 0.092 {
+                        let [u, v, w] = p;
+                        let face = if w < 0. {
+                            if motion == 2 {
+                                [u, -v, w]
+                            } else {
+                                [-u, v, w]
+                            }
+                        } else {
+                            p
+                        };
+                        return Some(texture(photo, face, light));
+                    }
+                }
                 let t = (0.29 + 0.44 * light - 0.27 * y + 0.15 * x + 0.12 * z).clamp(0., 1.);
                 let pal = if shape == 9 && pal == crate::logos::palette(9) {
                     let [u, v, _] = local(x, y, z);
@@ -133,6 +152,12 @@ pub fn draw(
             for i in 0..2 * h {
                 let (a, b) = (pixel(i, row * 2), pixel(i, row * 2 + 1));
                 if !color {
+                    if shape == crate::logos::SEROST {
+                        if let (Some(top), Some(bottom)) = (a, b) {
+                            line.push(shade(mix(top, bottom, 0.5)));
+                            continue;
+                        }
+                    }
                     line.push(match (a, b) {
                         (Some(_), Some(_)) => '█',
                         (Some(_), _) => '▀',
@@ -156,4 +181,53 @@ pub fn draw(
             line
         })
         .collect()
+}
+
+// Bilinear filtering keeps the photograph stable as the badge turns.
+fn texture(photo: &Photo, [x, y, _]: V, light: f32) -> u32 {
+    let uv = |x: f32, n: usize| (x * 30. + (n - 1) as f32 * 0.5).clamp(0., (n - 1) as f32);
+    let u = uv(x, photo.width);
+    let v = uv(y, photo.height);
+    let pixels = &photo.pixels;
+    let row = |j: usize| {
+        let read = |i: usize| {
+            let k = (j * photo.width + i) * 3;
+            u32::from_be_bytes([0, pixels[k], pixels[k + 1], pixels[k + 2]])
+        };
+        mix(read(u.floor() as usize), read(u.ceil() as usize), u.fract())
+    };
+    let rgb = mix(row(v.floor() as usize), row(v.ceil() as usize), v.fract());
+    mix(0, rgb, 0.78 + 0.22 * light)
+}
+
+fn shade(c: u32) -> char {
+    let luma = ((c >> 16) * 3 + ((c >> 8) & 255) * 6 + (c & 255)) / 10;
+    [' ', '░', '▒', '▓', '█'][(luma.saturating_add(10) / 39).min(4) as usize]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn badge_has_two_textured_faces() {
+        let eye = texture(&SEROST, [-0.43, -0.085, 0.1], 1.);
+        let front = draw(24, 0., 0, crate::logos::SEROST, THEMES[0], true, None);
+        let back = draw(
+            24,
+            std::f32::consts::PI / 1.8,
+            2,
+            crate::logos::SEROST,
+            THEMES[0],
+            true,
+            None,
+        );
+        for face in [front, back] {
+            assert!(face.join("").matches("38;2;").count() > 400);
+        }
+        assert!(eye >> 16 > (eye & 255));
+        let frame = draw(24, 0., 0, crate::logos::SEROST, THEMES[0], false, None).join("");
+        for ch in ['░', '▒', '▓', '█'] {
+            assert!(frame.contains(ch));
+        }
+    }
 }

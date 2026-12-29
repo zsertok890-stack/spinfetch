@@ -34,14 +34,30 @@ pub fn load(app: &mut App, seconds: &mut u64) -> io::Result<()> {
             io::ErrorKind::InvalidData,
             format!("{} — {msg}", path.display()),
         )
-    })
+    })?;
+    if let Some(image) = &mut app.image_path {
+        *image = path.parent().unwrap().join(crate::photo::expand(image));
+    }
+    Ok(())
 }
 
 // Flat TOML subset with numeric, boolean and quoted enum values.
 fn parse(contents: &str, app: &mut App, seconds: &mut u64) -> Result<(), String> {
     let mut seen = HashSet::new();
     for (i, raw) in contents.lines().enumerate() {
-        let line = raw.split('#').next().unwrap_or("").trim();
+        let mut quote = None;
+        let line = raw
+            .split(|ch| {
+                if quote == Some(ch) {
+                    quote = None
+                } else if quote.is_none() && matches!(ch, '"' | '\'') {
+                    quote = Some(ch)
+                }
+                ch == '#' && quote.is_none()
+            })
+            .next()
+            .unwrap_or("")
+            .trim();
         if line.is_empty() {
             continue;
         }
@@ -53,11 +69,11 @@ fn parse(contents: &str, app: &mut App, seconds: &mut u64) -> Result<(), String>
         if !seen.insert(key) {
             return Err(err(&format!("повтор ключа {key}")));
         }
+        let name = v
+            .strip_prefix('"')
+            .and_then(|s| s.strip_suffix('"'))
+            .or_else(|| v.strip_prefix('\'').and_then(|s| s.strip_suffix('\'')));
         let choice = |list: &[&str]| {
-            let name = v
-                .strip_prefix('"')
-                .and_then(|s| s.strip_suffix('"'))
-                .or_else(|| v.strip_prefix('\'').and_then(|s| s.strip_suffix('\'')));
             list.iter().position(|s| Some(*s) == name).ok_or_else(|| {
                 err(&format!(
                     "{key} — выбери значение в кавычках из {}",
@@ -77,6 +93,13 @@ fn parse(contents: &str, app: &mut App, seconds: &mut u64) -> Result<(), String>
                     .ok()
                     .filter(|x| (0.25..=5.).contains(x))
                     .ok_or_else(|| err("speed должен быть от 0.25 до 5.0"))?
+            }
+            "typelogo" => app.image_mode = choice(&["model", "img"])? == 1,
+            "image" | "path" => {
+                app.image_path = Some(PathBuf::from(
+                    name.filter(|v| !v.is_empty())
+                        .ok_or_else(|| err("укажи путь в кавычках"))?,
+                ))
             }
             "model" => {
                 app.shape = if matches!(v, "\"auto\"" | "'auto'") {
@@ -101,6 +124,18 @@ fn parse(contents: &str, app: &mut App, seconds: &mut u64) -> Result<(), String>
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn image_options() {
+        let mut app = App::default();
+        parse(
+            "typelogo='img'\nimage='my #1.jpg' # text\nmodel='auto'",
+            &mut app,
+            &mut 0,
+        )
+        .unwrap();
+        assert!(app.image_mode);
+        assert_eq!(app.image_path, Some(PathBuf::from("my #1.jpg")));
+    }
     #[test]
     fn options() {
         let mut app = App::default();

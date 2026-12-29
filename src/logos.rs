@@ -47,7 +47,7 @@ macro_rules! icons {
             "snow", "ring", "cube", "arch", "ubuntu", "debian", "manjaro", "nixos", "netbsd",
             "windows7", "windows8", "windows8.1", "windows10", "windows11",
             "bedrock", "venom", "chimera", "adelie", "dahliaos",
-            $($name),+
+            $($name),+, "serost"
         ];
         const COUNT: usize = [$($glyph),+].len();
         static ICONS: [Icon; COUNT] = [
@@ -136,7 +136,8 @@ icons! {
     ("salentos", "rare-salentos", 0x53c75e),
 }
 
-const FIRST_ICON: usize = NAMES.len() - COUNT;
+pub const SEROST: usize = NAMES.len() - 1;
+const FIRST_ICON: usize = SEROST - COUNT;
 
 // Bilinear interpolation of signed distances stored in quarter pixels.
 // Outside the tile, advance to its boundary without sampling beyond it.
@@ -178,6 +179,7 @@ pub fn palette(shape: usize) -> [u32; 3] {
         16 => [0x093d65, 0x1bafa9, 0x9dffe2],
         17 => [0x352665, 0x8770cd, 0xe5ccff],
         18 => [0xaf2529, 0xff6538, 0xffcf68],
+        SEROST => [0x303443, 0x929fb8, 0xffb03f],
         FIRST_ICON.. => {
             let base = ICONS[shape - FIRST_ICON].color;
             [
@@ -309,7 +311,7 @@ fn nixos(x: f32, y: f32) -> f32 {
     }
     d
 }
-pub fn distance(x: f32, y: f32, z: f32, shape: usize) -> f32 {
+pub fn distance(x: f32, y: f32, z: f32, shape: usize, photo: &crate::photo::Photo) -> f32 {
     let d = match shape {
         3 => arch(x, y),
         4 => ubuntu(x, y),
@@ -323,6 +325,14 @@ pub fn distance(x: f32, y: f32, z: f32, shape: usize) -> f32 {
         16 => chimera(x, y),
         17 => adelie(x, y),
         18 => dahlia(x, y),
+        SEROST => {
+            let w = (photo.width as f32 / 60.).max(0.06);
+            let h = (photo.height as f32 / 60.).max(0.06);
+            let radius = 0.43 * w.min(h);
+            let a = x.abs() - w + radius;
+            let b = y.abs() - h + radius;
+            (a.max(0.).powi(2) + b.max(0.).powi(2)).sqrt() + a.max(b).min(0.) - radius
+        }
         _ => sample(ICONS[shape - FIRST_ICON].field(), x, y),
     };
     let h = z.abs() - 0.075;

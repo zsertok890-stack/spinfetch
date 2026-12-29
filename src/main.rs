@@ -1,6 +1,7 @@
 mod config;
 mod detect;
 mod logos;
+mod photo;
 mod render;
 mod stats;
 use render::{rgb, THEMES};
@@ -39,6 +40,9 @@ const MODES: [&str; 4] = ["orbit", "spin", "flip", "swing"];
 struct App {
     motion: usize,
     shape: Option<usize>,
+    image_mode: bool,
+    image_path: Option<std::path::PathBuf>,
+    photo: Option<photo::Photo>,
     theme: usize,
     color: bool,
     angle: f32,
@@ -119,7 +123,15 @@ impl App {
                 )
             ));
         }
-        let mut logo = render::draw(height, self.angle, self.motion, shape, pal, self.color);
+        let mut logo = render::draw(
+            height,
+            self.angle,
+            self.motion,
+            shape,
+            pal,
+            self.color,
+            self.photo.as_ref(),
+        );
         let mut rows = vec![];
         if side {
             let count = height.max(data.len());
@@ -215,6 +227,9 @@ impl Default for App {
         Self {
             motion: 0,
             shape: None,
+            image_mode: false,
+            image_path: None,
+            photo: None,
             theme: THEMES.len(),
             color: env::var_os("NO_COLOR").is_none(),
             angle: 0.,
@@ -256,7 +271,19 @@ fn main() -> io::Result<()> {
                     .position(|t| *t == v)
                     .unwrap_or_else(|| invalid())
             }
+            "--typelogo" => {
+                app.image_mode = match value().as_str() {
+                    "img" => true,
+                    "model" => false,
+                    _ => invalid(),
+                }
+            }
+            "--image" | "--img" => {
+                app.image_path = Some(photo::expand(std::path::Path::new(&value())));
+                app.image_mode = true;
+            }
             "--model" => {
+                app.image_mode = false;
                 let v = value();
                 app.shape = if v == "auto" {
                     None
@@ -288,6 +315,8 @@ fn main() -> io::Result<()> {
   --static         один кадр
   --animation NAME orbit, spin, flip, swing
   --model NAME     auto (по системе) или имя модели, например gentoo
+  --typelogo TYPE  model или img
+  --image PATH     загрузить картинку и включить img
   --list-models    показать все модели
   --show-model     вывести имя выбранной модели
   --theme NAME     auto, ice, sunset, mint, violet
@@ -300,6 +329,23 @@ fn main() -> io::Result<()> {
                 return Ok(());
             }
             _ => invalid(),
+        }
+    }
+    if app.image_mode {
+        let path = app.image_path.as_ref().ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Укажи путь через --image или image в конфиге",
+            )
+        })?;
+        app.photo = Some(
+            photo::Photo::load(path)
+                .map_err(|e| io::Error::new(e.kind(), format!("{} — {e}", path.display())))?,
+        );
+        app.shape = Some(logos::SEROST);
+        if show_model {
+            println!("img");
+            return Ok(());
         }
     }
     let mut s = Stats::new();
@@ -338,7 +384,7 @@ mod tests {
     fn models_rotate() {
         let mut frames = std::collections::HashSet::new();
         for model in 0..logos::NAMES.len() {
-            let frame = |angle| render::draw(16, angle, 0, model, THEMES[0], false);
+            let frame = |angle| render::draw(16, angle, 0, model, THEMES[0], false, None);
             let first = frame(0.);
             assert!(
                 first.iter().any(|row| !row.trim().is_empty()),

@@ -69,6 +69,10 @@ time = 0
 # auto выбирает логотип системы. Список моделей — spinfetch --list-models.
 model = "auto"
 
+# Для своей картинки выбери img и укажи путь в image.
+typelogo = "model"
+# image = "~/Pictures/photo.jpg"
+
 # orbit, spin, flip, swing
 animation = "orbit"
 
@@ -97,6 +101,10 @@ cargo test --locked
 Если название GPU недоступно, может отображаться код устройства PCI.
 
 ## Логотипы
+
+Для вращающегося значка с котом запусти `spinfetch --model serost --animation flip --color`.
+Чтобы сохранить выбор, укажи `model = "serost"` в конфиге. Фотография встроена
+в программу как текстура 48 × 50 RGB. Автоопределение её не выбирает.
 
 По умолчанию `model = "auto"` выбирает логотип при запуске. Команда
 `spinfetch --show-model` показывает результат. Чтобы проверить автоопределение
@@ -168,3 +176,28 @@ grep -oE 'linux-[a-z_]+' src/logos.rs | target/icons "$(fc-match -f '%{file}' 'J
 python3 tools/rare.py
 python3 tools/pack.py
 ```
+
+### Своя картинка
+
+Для загрузки файлов нужен ImageMagick 7 (`magick`) или ImageMagick 6
+(`convert` в Linux и BSD). Встроенный `--model serost` работает и без него.
+
+```sh
+spinfetch --typelogo img --image "~/Pictures/photo.jpg" --animation flip --color
+spinfetch --image "./my logo.png" --animation orbit
+```
+
+В конфиге поменяй `typelogo` и укажи `image` по одному разу.
+
+```toml
+typelogo = "img"
+image = "~/Pictures/photo.jpg"
+```
+
+Путь с `~/` отсчитывается от домашнего каталога. Относительные пути в конфиге
+считаются от каталога конфига, в командной строке — от текущего каталога.
+Для Windows можно использовать `image = 'C:\Pictures\photo.jpg'`.
+При старте Spinfetch читает первый кадр и вписывает его в 50×50 пикселей
+с сохранением пропорций. Прозрачные области получают тёмный фон.
+Чтобы вернуться к штатным логотипам, выбери `typelogo = "model"`.
+Команда `spinfetch --model auto` переключит режим на один запуск.
